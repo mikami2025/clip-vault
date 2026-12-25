@@ -430,72 +430,97 @@ function buildFallbackThumb(domain) {
   return box;
 }
 
-async function openClip(item) {
-  const safeUrl = normalizeSafeUrl(item.url);
-  if (!safeUrl) {
-    showToast('無効なURLです');
-    return;
+function getActionHref(safeUrl) {
+  if (state.settings.openMode === 'brave') {
+    return `brave://open-url?url=${encodeURIComponent(safeUrl)}`;
   }
+  return safeUrl;
+}
+
+function recordViewNonBlocking(item, metaEl = null) {
   item.viewCount = (item.viewCount || 0) + 1;
   item.lastViewedAt = Date.now();
-  await putItem(item);
-  render();
+  if (metaEl) {
+    metaEl.textContent = `${item.viewCount}回・${formatRelativeTime(item.lastViewedAt)}`;
+  }
+  putItem(item).catch(() => {});
+}
+
+function configureOpenLink(anchor, item, metaEl = null) {
+  const safeUrl = normalizeSafeUrl(item.url);
+  if (!safeUrl) {
+    anchor.href = '#';
+    anchor.addEventListener('click', (e) => {
+      e.preventDefault();
+      showToast('無効なURLです');
+    });
+    return;
+  }
 
   const mode = state.settings.openMode;
-  if (mode === 'copy') {
-    try {
-      await navigator.clipboard.writeText(safeUrl);
-      showToast('URLをコピーしました');
-    } catch {
-      showToast('コピーに失敗しました');
+  anchor.href = getActionHref(safeUrl);
+  if (mode === 'default') {
+    anchor.target = '_blank';
+    anchor.rel = 'noopener noreferrer';
+  } else {
+    anchor.removeAttribute('target');
+    anchor.removeAttribute('rel');
+  }
+
+  anchor.addEventListener('click', (e) => {
+    recordViewNonBlocking(item, metaEl);
+    if (state.settings.openMode === 'copy') {
+      e.preventDefault();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(safeUrl)
+          .then(() => showToast('URLをコピーしました'))
+          .catch(() => showToast('コピーに失敗しました'));
+      } else {
+        showToast('コピーに失敗しました');
+      }
     }
-    return;
-  }
-
-  if (mode === 'brave') {
-    const braveUrl = `brave://open-url?url=${encodeURIComponent(safeUrl)}`;
-    window.location.href = braveUrl;
-    return;
-  }
-
-  window.open(safeUrl, '_blank', 'noopener,noreferrer');
+    // For 'default' and 'brave', allow native <a> navigation immediately without await or DOM replacement
+    // so iOS Safari / standalone PWA never blocks opening the link.
+  });
 }
 
 function buildCard(item) {
   const article = document.createElement('article');
   article.className = 'clip-card';
 
-  const thumbBtn = document.createElement('button');
-  thumbBtn.type = 'button';
-  thumbBtn.className = 'card-thumb-btn';
-  thumbBtn.setAttribute('aria-label', `${item.title} を開く`);
-  thumbBtn.append(buildThumbElement(item));
+  const meta = document.createElement('span');
+  meta.className = 'card-meta';
+  meta.textContent = `${item.viewCount || 0}回・${formatRelativeTime(item.lastViewedAt)}`;
+
+  const thumbLink = document.createElement('a');
+  thumbLink.className = 'card-thumb-btn';
+  thumbLink.setAttribute('aria-label', `${item.title} を開く`);
+  thumbLink.append(buildThumbElement(item));
 
   if (item.thumb) {
     const domBadge = document.createElement('span');
     domBadge.className = 'badge-domain';
     domBadge.textContent = getDomain(item.url);
-    thumbBtn.append(domBadge);
+    thumbLink.append(domBadge);
   }
 
   if (item.rating) {
     const rateBadge = document.createElement('span');
     rateBadge.className = 'badge-rating';
     rateBadge.textContent = `★${item.rating}`;
-    thumbBtn.append(rateBadge);
+    thumbLink.append(rateBadge);
   }
 
-  thumbBtn.addEventListener('click', () => openClip(item));
+  configureOpenLink(thumbLink, item, meta);
 
   const body = document.createElement('div');
   body.className = 'card-body';
 
-  const titleBtn = document.createElement('button');
-  titleBtn.type = 'button';
-  titleBtn.className = 'card-title-btn';
-  titleBtn.textContent = item.title || autoTitleFromUrl(item.url);
-  titleBtn.addEventListener('click', () => openClip(item));
-  body.append(titleBtn);
+  const titleLink = document.createElement('a');
+  titleLink.className = 'card-title-btn';
+  titleLink.textContent = item.title || autoTitleFromUrl(item.url);
+  configureOpenLink(titleLink, item, meta);
+  body.append(titleLink);
 
   if (item.memo) {
     const memo = document.createElement('p');
@@ -524,10 +549,6 @@ function buildCard(item) {
   const footer = document.createElement('div');
   footer.className = 'card-footer';
 
-  const meta = document.createElement('span');
-  meta.className = 'card-meta';
-  meta.textContent = `${item.viewCount || 0}回・${formatRelativeTime(item.lastViewedAt)}`;
-
   const actions = document.createElement('div');
   actions.className = 'card-actions';
 
@@ -552,7 +573,7 @@ function buildCard(item) {
   actions.append(favBtn, editBtn);
   footer.append(meta, actions);
   body.append(footer);
-  article.append(thumbBtn, body);
+  article.append(thumbLink, body);
   return article;
 }
 
@@ -705,6 +726,20 @@ function rollRandom() {
   }
   els.randomContent.append(wrap);
 
+  const safeUrl = normalizeSafeUrl(pick.url);
+  if (safeUrl) {
+    els.btnOpenRandom.href = getActionHref(safeUrl);
+    if (state.settings.openMode === 'default') {
+      els.btnOpenRandom.target = '_blank';
+      els.btnOpenRandom.rel = 'noopener noreferrer';
+    } else {
+      els.btnOpenRandom.removeAttribute('target');
+      els.btnOpenRandom.removeAttribute('rel');
+    }
+  } else {
+    els.btnOpenRandom.href = '#';
+  }
+
   if (!els.randomDialog.open) els.randomDialog.showModal();
 }
 
@@ -749,12 +784,29 @@ function bindEvents() {
 
   els.btnRandom.addEventListener('click', rollRandom);
   els.btnReroll.addEventListener('click', rollRandom);
-  els.btnOpenRandom.addEventListener('click', () => {
+  els.btnOpenRandom.addEventListener('click', (e) => {
     const item = state.items.find((i) => i.id === state.currentRandomId);
-    if (item) {
-      els.randomDialog.close();
-      openClip(item);
+    if (!item) {
+      e.preventDefault();
+      return;
     }
+    const safeUrl = normalizeSafeUrl(item.url);
+    recordViewNonBlocking(item);
+    if (state.settings.openMode === 'copy') {
+      e.preventDefault();
+      if (safeUrl && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(safeUrl)
+          .then(() => showToast('URLをコピーしました'))
+          .catch(() => showToast('コピーに失敗しました'));
+      }
+      els.randomDialog.close();
+      render();
+      return;
+    }
+    setTimeout(() => {
+      if (els.randomDialog.open) els.randomDialog.close();
+      render();
+    }, 300);
   });
 
   els.btnPanicLock.addEventListener('click', lockApp);
@@ -934,6 +986,7 @@ function bindEvents() {
       state.settings.openMode = btn.dataset.openMode;
       saveSettings(state.settings);
       applySettings();
+      render();
       showToast('開き方を変更しました');
     });
   });
@@ -1051,7 +1104,9 @@ function checkIncomingAddParams() {
 /* ---------- Service Worker ---------- */
 function registerSW() {
   if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      reg.update().catch(() => {});
+    }).catch(() => {});
   }
 }
 

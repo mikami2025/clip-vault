@@ -408,6 +408,8 @@ html, body {
   cursor: pointer;
   overflow: hidden;
   text-align: left;
+  text-decoration: none;
+  color: inherit;
 }
 
 .clip-grid.list-mode .card-thumb-btn {
@@ -499,6 +501,7 @@ html, body {
 }
 
 .card-title-btn {
+  display: -webkit-box;
   border: none;
   background: transparent;
   padding: 0;
@@ -507,8 +510,8 @@ html, body {
   font-weight: 700;
   line-height: 1.3;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
-  display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -857,6 +860,7 @@ input:focus, textarea:focus {
   border: 1px solid transparent;
   font-size: 0.86rem;
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
