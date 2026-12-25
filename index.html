@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0d0f14" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f6fa" media="(prefers-color-scheme: light)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ClipVault">
+  <title>ClipVault</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <!-- Lock Screen Overlay (Active only when PIN is set and locked) -->
+  <section id="lock-screen" class="lock-screen" hidden aria-labelledby="lock-title">
+    <div class="lock-card">
+      <div class="lock-icon" aria-hidden="true">🔒</div>
+      <h1 id="lock-title" class="lock-title">ClipVault</h1>
+      <p id="lock-subtitle" class="lock-subtitle">4桁のPINを入力してください</p>
+      <div id="pin-dots" class="pin-dots" aria-live="polite" aria-label="PIN入力状況">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+      <p id="lock-error" class="lock-error" role="alert"></p>
+      <div class="keypad" role="group" aria-label="PINキーパッド">
+        <button type="button" class="key-btn" data-key="1">1</button>
+        <button type="button" class="key-btn" data-key="2">2</button>
+        <button type="button" class="key-btn" data-key="3">3</button>
+        <button type="button" class="key-btn" data-key="4">4</button>
+        <button type="button" class="key-btn" data-key="5">5</button>
+        <button type="button" class="key-btn" data-key="6">6</button>
+        <button type="button" class="key-btn" data-key="7">7</button>
+        <button type="button" class="key-btn" data-key="8">8</button>
+        <button type="button" class="key-btn" data-key="9">9</button>
+        <button type="button" class="key-btn key-fn" data-key="clear">C</button>
+        <button type="button" class="key-btn" data-key="0">0</button>
+        <button type="button" class="key-btn key-fn" data-key="back" aria-label="1文字削除">⌫</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="app-shell">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="brand">
+          <span class="brand-badge" aria-hidden="true">CV</span>
+          <div>
+            <h1 class="brand-title">ClipVault</h1>
+            <p id="stats-line" class="stats-line">0件の保存</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="btn-random" class="icon-btn" title="今日のおすすめをランダム抽選" aria-label="ランダム抽選">🎲</button>
+          <button type="button" id="btn-view-toggle" class="icon-btn" title="表示切替" aria-label="カード表示とリスト表示の切替">▦</button>
+          <button type="button" id="btn-panic-lock" class="icon-btn" title="今すぐロック" aria-label="今すぐロック" hidden>🔒</button>
+          <button type="button" id="btn-settings" class="icon-btn" title="設定・バックアップ" aria-label="設定とバックアップ">⚙️</button>
+        </div>
+      </div>
+
+      <div class="search-row">
+        <label for="search-input" class="visually-hidden">タイトル・タグ・メモを検索</label>
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">🔍</span>
+          <input type="search" id="search-input" class="search-input" placeholder="タイトル・タグ・メモ・サイト名で検索..." autocomplete="off">
+          <button type="button" id="btn-clear-search" class="clear-search" hidden aria-label="検索をクリア">✕</button>
+        </div>
+        <label for="sort-select" class="visually-hidden">並び替え</label>
+        <select id="sort-select" class="sort-select" aria-label="並び替え">
+          <option value="recent-view">最近見た順</option>
+          <option value="newest">追加が新しい順</option>
+          <option value="rating">評価が高い順</option>
+          <option value="views">再生回数順</option>
+          <option value="oldest-view">久しぶり順</option>
+        </select>
+      </div>
+
+      <div class="quick-bar" role="tablist" aria-label="クイック絞り込み">
+        <button type="button" class="chip active" data-filter="all" role="tab" aria-selected="true">すべて</button>
+        <button type="button" class="chip" data-filter="fav" role="tab" aria-selected="false">♥ お気に入り</button>
+        <button type="button" class="chip" data-filter="top" role="tab" aria-selected="false">★5 厳選</button>
+        <button type="button" class="chip" data-filter="unwatched" role="tab" aria-selected="false">未視聴</button>
+      </div>
+
+      <div id="tag-bar" class="tag-bar" aria-label="タグで絞り込み" hidden></div>
+    </header>
+
+    <main class="main-content">
+      <div id="browser-mode-banner" class="mode-pill-row">
+        <span id="open-mode-indicator" class="mode-pill">開き方: 標準ブラウザ</span>
+        <button type="button" id="btn-quick-bulk" class="text-btn">＋ まとめてURL追加</button>
+      </div>
+
+      <section id="clip-list" class="clip-grid" aria-live="polite" aria-label="保存済みコレクション"></section>
+
+      <section id="empty-state" class="empty-state" hidden>
+        <div class="empty-emoji" aria-hidden="true">📂</div>
+        <h2 id="empty-title" class="empty-title">まだ保存がありません</h2>
+        <p id="empty-desc" class="empty-desc">右下の「＋」から1本ずつ追加するか、溜まったタブのURLをまとめてコピペで登録できます。データは100%この端末内だけに保存されます。</p>
+        <div class="empty-actions">
+          <button type="button" id="btn-empty-add" class="btn primary">＋ 最初の1本を追加</button>
+          <button type="button" id="btn-empty-bulk" class="btn secondary">URLをまとめてインポート</button>
+        </div>
+      </section>
+    </main>
+
+    <button type="button" id="fab-add" class="fab" aria-label="新しいアイテムを追加">＋</button>
+  </div>
+
+  <!-- Add / Edit Item Dialog -->
+  <dialog id="item-dialog" class="modal-dialog" closedby="any" aria-labelledby="item-dialog-title">
+    <div class="modal-head">
+      <h1 id="item-dialog-title" class="modal-title">アイテムを追加</h1>
+      <button type="button" class="modal-close" data-close="item-dialog" aria-label="閉じる">✕</button>
+    </div>
+    <form id="item-form" class="modal-body" novalidate>
+      <input type="hidden" id="item-id">
+
+      <div class="field">
+        <div class="field-head">
+          <label for="item-url">URL <span class="req">*</span></label>
+          <button type="button" id="btn-paste-url" class="mini-btn">📋 貼り付け</button>
+        </div>
+        <span id="url-hint" class="hint">例: https://example.com/video/123</span>
+        <input type="url" id="item-url" name="url" required placeholder="https://..." inputmode="url" autocomplete="off" aria-describedby="url-hint" data-error="url-error" autofocus>
+        <div id="url-error" class="error-msg">
+          <span role="img" aria-label="Error">⚠</span> http:// または https:// で始まる有効なURLを入力してください。
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="item-title">タイトル（空欄ならURLから自動設定）</label>
+        <input type="text" id="item-title" name="title" placeholder="作品名・出演者・わかりやすい呼び名" autocomplete="off">
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>お気に入り度</label>
+          <div id="rating-picker" class="rating-picker" role="radiogroup" aria-label="お気に入り度">
+            <button type="button" class="star-btn" data-star="1" aria-label="星1">★</button>
+            <button type="button" class="star-btn" data-star="2" aria-label="星2">★</button>
+            <button type="button" class="star-btn" data-star="3" aria-label="星3">★</button>
+            <button type="button" class="star-btn" data-star="4" aria-label="星4">★</button>
+            <button type="button" class="star-btn" data-star="5" aria-label="星5">★</button>
+          </div>
+        </div>
+        <div class="field fav-field">
+          <label for="item-fav">お気に入り</label>
+          <button type="button" id="item-fav" class="fav-toggle" aria-pressed="false">♡ オフ</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="item-tags">タグ（スペースまたはカンマ区切り）</label>
+        <span class="hint">例: 厳選 お気に入り 後で見る 音楽</span>
+        <input type="text" id="item-tags" name="tags" placeholder="タグを入力..." autocomplete="off">
+        <div id="tag-suggestions" class="tag-suggestions"></div>
+      </div>
+
+      <div class="field">
+        <label for="item-memo">メモ（見どころ・何分何秒から等）</label>
+        <textarea id="item-memo" name="memo" rows="2" placeholder="例: 12:30〜 見どころメモ"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="item-thumb-url">サムネイル（任意：画像URL または スクショ選択）</label>
+        <div class="thumb-controls">
+          <input type="url" id="item-thumb-url" placeholder="https://...jpg（任意）" autocomplete="off">
+          <label class="mini-btn file-btn">
+            🖼 写真を選ぶ
+            <input type="file" id="item-thumb-file" accept="image/*" hidden>
+          </label>
+        </div>
+        <div id="thumb-preview-wrap" class="thumb-preview-wrap" hidden>
+          <img id="thumb-preview" class="thumb-preview" alt="サムネイルプレビュー">
+          <button type="button" id="btn-clear-thumb" class="mini-btn danger">画像をクリア</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-delete-item" class="btn danger" hidden>削除</button>
+        <div class="footer-right">
+          <button type="button" class="btn ghost" data-close="item-dialog">キャンセル</button>
+          <button type="submit" class="btn primary">保存する</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Bulk Import Dialog -->
+  <dialog id="bulk-dialog" class="modal-dialog" closedby="any" aria-labelledby="bulk-dialog-title">
+    <div class="modal-head">
+      <h1 id="bulk-dialog-title" class="modal-title">URLをまとめて一括追加</h1>
+      <button type="button" class="modal-close" data-close="bulk-dialog" aria-label="閉じる">✕</button>
+    </div>
+    <form id="bulk-form" class="modal-body">
+      <div class="field">
+        <label for="bulk-text">URLリスト（1行に1URL、またはテキスト混在でもOK）</label>
+        <span class="hint">Safariタブやメモからまとめて貼り付けるとURLを自動抽出します（重複は自動スキップ）。</span>
+        <textarea id="bulk-text" rows="7" required placeholder="https://example.com/1&#10;https://example.com/2"></textarea>
+      </div>
+      <div class="field">
+        <label for="bulk-tags">共通で付けるタグ（任意）</label>
+        <input type="text" id="bulk-tags" placeholder="例: Safari移行 未整理">
+      </div>
+      <div class="modal-footer">
+        <div></div>
+        <div class="footer-right">
+          <button type="button" class="btn ghost" data-close="bulk-dialog">キャンセル</button>
+          <button type="submit" class="btn primary">一括登録する</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Random Pick Dialog -->
+  <dialog id="random-dialog" class="modal-dialog" closedby="any" aria-labelledby="random-dialog-title">
+    <div class="modal-head">
+      <h1 id="random-dialog-title" class="modal-title">🎲 今日のおすすめ</h1>
+      <button type="button" class="modal-close" data-close="random-dialog" aria-label="閉じる">✕</button>
+    </div>
+    <div id="random-content" class="modal-body"></div>
+    <div class="modal-footer">
+      <button type="button" id="btn-reroll" class="btn secondary">🎲 もう一回引く</button>
+      <div class="footer-right">
+        <button type="button" class="btn ghost" data-close="random-dialog">閉じる</button>
+        <button type="button" id="btn-open-random" class="btn primary">今すぐ開く</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Settings & Backup Dialog -->
+  <dialog id="settings-dialog" class="modal-dialog" closedby="any" aria-labelledby="settings-dialog-title">
+    <div class="modal-head">
+      <h1 id="settings-dialog-title" class="modal-title">設定・広告対策・バックアップ</h1>
+      <button type="button" class="modal-close" data-close="settings-dialog" aria-label="閉じる">✕</button>
+    </div>
+    <div class="modal-body settings-body">
+      <section class="settings-section">
+        <h2 class="section-title">🚀 動画の開き方（広告対策）</h2>
+        <p class="hint">iPhoneに無料の「Brave」ブラウザを入れている場合、「Braveで開く」を選ぶとポップアップ広告や別タブ飛ばしをほぼ消して再生できます。</p>
+        <div class="segmented" role="radiogroup" aria-label="リンクの開き方">
+          <button type="button" class="seg-btn" data-open-mode="default">標準ブラウザ</button>
+          <button type="button" class="seg-btn" data-open-mode="brave">Braveで開く</button>
+          <button type="button" class="seg-btn" data-open-mode="copy">URLコピー</button>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h2 class="section-title">🔒 4桁PINロック（プライバシー保護）</h2>
+        <p id="pin-status-text" class="hint">現在: オフ（設定すると起動時・アプリ復帰時にロックされます）</p>
+        <div class="pin-setup-row">
+          <input type="password" id="pin-new-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4桁の数字" autocomplete="off">
+          <button type="button" id="btn-save-pin" class="btn secondary">PINを設定</button>
+          <button type="button" id="btn-remove-pin" class="btn danger" hidden>解除</button>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h2 class="section-title">🎨 表示テーマ</h2>
+        <div class="segmented" role="radiogroup" aria-label="テーマ">
+          <button type="button" class="seg-btn" data-theme="system">端末に合わせる</button>
+          <button type="button" class="seg-btn" data-theme="dark">ダーク</button>
+          <button type="button" class="seg-btn" data-theme="light">ライト</button>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h2 class="section-title">💾 データバックアップ（100%端末内保存）</h2>
+        <p class="hint">万が一の機種変更やブラウザ削除に備え、JSONファイルとしてiPhoneの「ファイル」へ保存・復元できます。</p>
+        <div class="backup-actions">
+          <button type="button" id="btn-export-json" class="btn secondary">⬇ JSONを書き出し</button>
+          <label class="btn secondary file-btn">
+            ⬆ JSONから復元
+            <input type="file" id="input-import-json" accept="application/json,.json" hidden>
+          </label>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h2 class="section-title">⚡ Safariから1タップ登録するコツ</h2>
+        <p class="hint">iPhone標準「ショートカット」アプリで「共有シートに表示」→「URLを開く」に <code>このアプリURL?add=1&amp;url=[入力URL]</code> を登録すると、Safariから1タップで追加できます。</p>
+      </section>
+    </div>
+    <div class="modal-footer">
+      <div></div>
+      <div class="footer-right">
+        <button type="button" class="btn primary" data-close="settings-dialog">閉じる</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

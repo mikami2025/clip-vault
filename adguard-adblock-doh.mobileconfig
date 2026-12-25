@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerAddresses</key>
+				<array>
+					<string>94.140.14.14</string>
+					<string>94.140.15.15</string>
+					<string>2a10:50c0::ad1:ff</string>
+					<string>2a10:50c0::ad2:ff</string>
+				</array>
+				<key>ServerURL</key>
+				<string>https://dns.adguard-dns.com/dns-query</string>
+			</dict>
+			<key>PayloadDescription</key>
+			<string>AdGuard の無料広告ブロック暗号化DNS (DoH) を Wi-Fi とモバイル通信全体で使用します。</string>
+			<key>PayloadDisplayName</key>
+			<string>AdGuard 広告ブロックDNS (DoH)</string>
+			<key>PayloadIdentifier</key>
+			<string>com.apple.dnsSettings.managed.adguard.adblock.doh</string>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadUUID</key>
+			<string>C8A2F410-5B3E-4D79-8F12-6E4A1C9D3B55</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>自宅Wi-Fiおよび外出先（4G/5G）で広告・トラッカーをブロックする無料の AdGuard 暗号化DNS (DoH) 構成プロファイルです。設定アプリのDNS画面から Cloudflare (1.1.1.1) と1タップで切り替えられます。</string>
+	<key>PayloadDisplayName</key>
+	<string>AdGuard 広告ブロックDNS</string>
+	<key>PayloadIdentifier</key>
+	<string>local.dns.adguard.adblock.doh.profile</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>F1D93A74-2C8E-4B61-9A05-3E7B8D2C6F11</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>
